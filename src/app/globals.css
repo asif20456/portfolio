@@ -1,0 +1,246 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------ */
+/*  Design tokens                                                      */
+/*  Phase 1 ships a single, deliberate light theme. `color-scheme:      */
+/*  light` stops browsers from auto-darkening native form controls.    */
+/* ------------------------------------------------------------------ */
+:root {
+  color-scheme: light;
+
+  --canvas: #f8fafc;
+  --paper: #ffffff;
+  --ink: #0f172a;
+  --ink-soft: #1e293b;
+  --ink-muted: #475569;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-soft: #e8efff;
+  --gold: #f5b942;
+  --gold-soft: #fdf3df;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-muted: var(--ink-muted);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-display: var(--font-sora), var(--font-inter), ui-sans-serif,
+    system-ui, sans-serif;
+  /* Mono labels use the platform stack on purpose: a third webfont would add
+     ~40 KB for a purely decorative role. */
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  --radius-card: 1.25rem;
+  --shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.04),
+    0 12px 32px -14px rgba(15, 23, 42, 0.14);
+  --shadow-lift: 0 2px 4px rgba(15, 23, 42, 0.05),
+    0 28px 56px -24px rgba(15, 23, 42, 0.24);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+    /* Sticky nav height + breathing room for in-page anchors. */
+    scroll-padding-top: 6rem;
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background-color: var(--accent);
+    color: #ffffff;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  /* Scrollbars: subtle on desktop, untouched on touch. */
+  @media (pointer: fine) {
+    * {
+      scrollbar-color: var(--line-strong) transparent;
+      scrollbar-width: thin;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Blueprint grid used behind the hero and section intros. */
+  .blueprint-grid {
+    background-image: linear-gradient(
+        to right,
+        color-mix(in srgb, var(--ink) 5%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--ink) 5%, transparent) 1px,
+        transparent 1px
+      );
+    background-size: 72px 72px;
+  }
+
+  .blueprint-grid-fade {
+    mask-image: radial-gradient(
+      ellipse 80% 60% at 50% 0%,
+      #000 20%,
+      transparent 78%
+    );
+  }
+
+  /* Large decorative numerals in the project showcase. */
+  .numeric-outline {
+    color: transparent;
+    -webkit-text-stroke: 1.5px var(--line-strong);
+  }
+
+  .numeric-outline-accent {
+    color: transparent;
+    -webkit-text-stroke: 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+
+  .hide-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Page entrance. CSS-only so content is never stuck invisible if JS
+     fails to load, and so reduced-motion users get an instant paint. */
+  .page-enter {
+    animation: page-enter 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes page-enter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 12px, 0);
+      filter: blur(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: blur(0);
+    }
+  }
+
+  /* Navigation entrance: the bar settles down into place on first paint.
+     Runs once per route paint, in sync with .page-enter. */
+  .nav-enter {
+    animation: nav-enter 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes nav-enter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, -14px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* Contact finale: slow ambient aurora drift behind the dark panel. */
+  .contact-aurora {
+    animation: contact-aurora 18s ease-in-out infinite;
+  }
+
+  @keyframes contact-aurora {
+    0%,
+    100% {
+      opacity: 0.55;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      opacity: 0.85;
+      transform: translate3d(0, -3%, 0) scale(1.06);
+    }
+  }
+
+  /* Slow ambient motion for decorative project visuals. */
+  .drift {
+    animation: drift 9s ease-in-out infinite;
+  }
+
+  @keyframes drift {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0);
+    }
+    50% {
+      transform: translate3d(0, -8px, 0);
+    }
+  }
+
+  .pulse-dot {
+    animation: pulse-dot 3.2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%,
+    100% {
+      opacity: 0.35;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.35);
+    }
+  }
+}

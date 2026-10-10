@@ -1,0 +1,58 @@
+import type { Metadata } from "next";
+import { ProjectsShowcase } from "@/components/projects/ProjectsShowcase";
+import { CtaBanner } from "@/components/sections/CtaBanner";
+import { PageHeader } from "@/components/sections/PageHeader";
+import { Section } from "@/components/ui/Section";
+import { getPublicProjects } from "@/lib/content";
+
+export const metadata: Metadata = {
+  title: "Projects",
+  description:
+    "Four end-to-end projects by Asif Web Developer: Drive Hub, FormulaForge, Time Twist and Knowledge Quiz — with the stack, the goals and the build decisions behind each one.",
+  alternates: { canonical: "/projects" },
+};
+
+export default async function ProjectsPage() {
+  const projects = await getPublicProjects();
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Projects"
+        title="Four products, four different problems."
+        description="Scroll through each case study in full. Every project lists what it does, the technology behind it, the problem it solves and where to explore it."
+        meta={
+          <nav aria-label="Jump to project">
+            <ul className="flex flex-wrap gap-2">
+              {projects.map((project) => (
+                <li key={project.slug}>
+                  <a
+                    href={`#${project.slug}`}
+                    className="inline-flex items-center gap-2 rounded-full border border-line bg-paper px-4 py-2 text-sm font-medium text-ink-muted transition-colors duration-300 hover:border-accent/40 hover:text-accent"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="font-mono text-[0.625rem] tracking-[0.16em] text-muted"
+                    >
+                      {project.index}
+                    </span>
+                    {project.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        }
+      />
+
+      <Section size="lg">
+        <ProjectsShowcase projects={projects} />
+      </Section>
+
+      <CtaBanner
+        eyebrow="Your project"
+        heading="The next case study could be yours."
+      />
+    </>
+  );
+}

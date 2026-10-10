@@ -1,0 +1,90 @@
+rules_version = '2';
+
+// =============================================================================
+// FIRESTORE SECURITY RULES — asif-web-developer
+// =============================================================================
+// HOW TO CONFIGURE THE ADMIN:
+//   1. Create your admin account in Firebase Authentication (Email/Password).
+//   2. Copy its UID from the Authentication → Users table.
+//   3. Replace BOTH occurrences of "REPLACE_WITH_ADMIN_UID" below with that UID.
+//   4. Deploy:  firebase deploy --only firestore:rules
+// =============================================================================
+// WHAT THIS ENFORCES:
+//   • Anyone:            read published projects + public site settings, and
+//                        CREATE ONLY on messages (contact form).
+//   • Admin (by UID):    full read/write on all CMS collections.
+//   • Everyone else:     no writes anywhere, no reads of drafts/messages.
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Admin definition (edit this!) -------------------------------
+    function isAdmin() {
+      return request.auth != null
+        && (request.auth.uid in [
+              "REPLACE_WITH_ADMIN_UID",   // ← your admin UID
+              // "SECOND_ADMIN_UID",       // ← add more admins here if needed
+            ]);
+    }
+
+    function isPublished() {
+      return resource.data.published == true;
+    }
+
+    // ---------- Projects ----------------------------------------------------
+    match /projects/{slug} {
+      // Public: read single published docs (detail pages, admin ready-only
+      // throws for drafts so the UI can distinguish).
+      allow get: if isPublished() || isAdmin();
+
+      // Public: list only published projects (homepage, /projects, sitemap).
+      allow list: if isAdmin() || (isPublished()
+        && request.query.orderBy[0].field.fieldPath == 'order');
+
+      // Writes: admin only — creating requires the payload to stay consistent.
+      allow create: if isAdmin()
+        && request.resource.data.slug == slug
+        && request.resource.data.published is bool;
+
+      allow update: if isAdmin();
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Portfolio settings (settings/site) --------------------------
+    // Only intentionally-public branding fields live here. Anyone may read;
+    // only the admin may write. Never store secrets in this document.
+    match /settings/{document=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------- Contact messages --------------------------------------------
+    // Visitors may CREATE only (contact form). No public reads — message
+    // contents are private. Admins may read/update/delete.
+    match /messages/{id} {
+      allow create: if true
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() < 200
+        && request.resource.data.email is string
+        && request.resource.data.email.size() < 200
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() < 5000;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ---------- Reserved CMS collections (future phases) --------------------
+    match /skills/{id}    { allow read: if isPublished() || isAdmin();
+                            allow write: if isAdmin(); }
+    match /experience/{id}{ allow read: if isPublished() || isAdmin();
+                            allow write: if isAdmin(); }
+
+    // ---------- Deny everything else ----------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

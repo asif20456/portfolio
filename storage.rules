@@ -1,0 +1,33 @@
+rules_version = '2';
+
+// =============================================================================
+// FIREBASE STORAGE SECURITY RULES — asif-web-developer
+// =============================================================================
+// • Anyone may READ uploaded project media (the public portfolio displays it).
+// • Only the admin (same UID list as firestore.rules) may write/delete.
+// • Uploads restricted to images under 5 MB.
+// Deploy:  firebase deploy --only storage
+// =============================================================================
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Project media: portfolio/projects/{slug}/{file}
+    match /portfolio/projects/{slug}/{fileName} {
+      allow read: if true;
+      allow write, delete: if request.auth != null
+        && request.auth.uid in [
+             "REPLACE_WITH_ADMIN_UID",   // ← same UID as firestore.rules
+             // "SECOND_ADMIN_UID",
+           ]
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|avif)');
+    }
+
+    // Deny arbitrary uploads elsewhere in the bucket.
+    match /{allPaths=**} {
+      allow read: if false;
+      allow write: if false;
+    }
+  }
+}
