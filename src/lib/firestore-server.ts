@@ -88,7 +88,7 @@ export async function getServerProjects(): Promise<Project[]> {
     from: [{ collectionId: "projects" }],
     orderBy: [{ field: { fieldPath: "order" }, direction: "ASCENDING" }],
   });
-  if (rows == null || rows.length === 0) return staticProjects;
+  if (rows == null) return staticProjects;
   return rows;
 }
 
@@ -98,10 +98,11 @@ export async function getServerProjectBySlug(slug: string): Promise<Project | nu
   const url = `https://firestore.googleapis.com/v1/projects/${id}/databases/(default)/documents/projects/${encodeURIComponent(slug)}`;
   try {
     const res = await fetch(url, { next: { revalidate: 60 } });
+    if (res.status === 404) return null;
     if (!res.ok) return staticProjects.find((p) => p.slug === slug) ?? null;
     const doc_ = (await res.json()) as RestDoc;
     if (!doc_.fields || doc_.fields.published?.booleanValue !== true) {
-      return staticProjects.find((p) => p.slug === slug) ?? null;
+      return null;
     }
     return toProject(doc_, 0);
   } catch {

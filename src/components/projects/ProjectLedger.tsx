@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Reveal } from "@/components/ui/Reveal";
 import { ArrowUpRight } from "@/components/ui/icons";
-import { projects } from "@/data/projects";
+import type { Project } from "@/lib/types";
 import { projectHref } from "@/lib/routes";
 
 /**
@@ -10,7 +10,15 @@ import { projectHref } from "@/lib/routes";
  * Deliberately different from the full showcase on `/projects`: the home page
  * needs a fast overview, not four full scenes.
  */
-export function ProjectLedger() {
+export function ProjectLedger({ projects }: { projects: Project[] }) {
+  if (projects.length === 0) {
+    return (
+      <p className="mt-12 border-t border-line py-8 text-sm text-muted">
+        New projects are on the way.
+      </p>
+    );
+  }
+
   return (
     <ul className="mt-12 border-t border-line">
       {projects.map((project, index) => (

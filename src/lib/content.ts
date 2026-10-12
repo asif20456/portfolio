@@ -18,11 +18,10 @@ import {
  * ---------------------------------------------------------------------------
  * PUBLIC CONTENT LAYER
  * ---------------------------------------------------------------------------
- * Projects now come from Firestore (`projects` collection, published == true,
- * ordered by `order` ASC). The static files in `src/data/projects.ts` remain as
- * an automatic fallback so the public portfolio never breaks while Firebase is
- * unconfigured or unreachable — same graceful-degradation behaviour the site
- * already had with the database layer.
+ * Projects come from Firestore (`projects` collection, published == true,
+ * ordered by `order` ASC). Static project data is used when Firebase is
+ * unconfigured or unavailable, but an empty configured collection is respected
+ * so deleting or unpublishing every project removes its public cards.
  *
  * Skills/journey stay on their static data sources; the CMS manages projects.
  */
@@ -63,8 +62,6 @@ export async function getPublicProjects(): Promise<Project[]> {
         orderBy("order", "asc"),
       ),
     );
-    // Empty Firestore (fresh setup) falls back to the static case studies.
-    if (snap.empty) return staticProjects;
     return snap.docs.map((snapshot, index) => toPublicProject(snapshot.data(), index));
   } catch (error) {
     console.warn("[content] Falling back to static projects:", error);
@@ -86,11 +83,11 @@ export async function getPublicProjectBySlug(
   try {
     const snap = await getDoc(doc(db, "projects", slug));
     if (!snap.exists()) {
-      return staticProjects.find((item) => item.slug === slug);
+      return undefined;
     }
     const docAsProject = toPublicProject(snap.data(), 0);
     if (!allowDraft && !snap.get("published")) {
-      return staticProjects.find((item) => item.slug === slug);
+      return undefined;
     }
     return docAsProject;
   } catch (error) {

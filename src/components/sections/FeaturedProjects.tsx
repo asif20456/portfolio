@@ -4,15 +4,18 @@ import { Reveal } from "@/components/ui/Reveal";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { ArrowRight } from "@/components/ui/icons";
+import { getServerProjects } from "@/lib/firestore-server";
 
-export function FeaturedProjects() {
+export async function FeaturedProjects() {
+  const projects = await getServerProjects();
+
   return (
     <Section id="projects" size="lg">
       <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
         <SectionHeading
           eyebrow="Selected work"
           index="01"
-          title="Four projects, built end to end."
+          title="Selected projects, built end to end."
           description="Each one started as a problem worth solving rather than a technique worth demonstrating."
           className="lg:max-w-2xl"
         />
@@ -23,7 +26,7 @@ export function FeaturedProjects() {
         </Reveal>
       </div>
 
-      <ProjectLedger />
+      <ProjectLedger projects={projects} />
     </Section>
   );
 }

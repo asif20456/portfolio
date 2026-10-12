@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { ArrowUpRight, Mail } from "@/components/ui/icons";
 import { Container } from "@/components/ui/Container";
-import { projects } from "@/data/projects";
 import { navLinks, siteConfig, socialLinks } from "@/data/site";
 import { projectHref, route } from "@/lib/routes";
+import { getServerProjects } from "@/lib/firestore-server";
 
 const year = new Date().getFullYear();
 
-export function Footer() {
+export async function Footer() {
+  const projects = await getServerProjects();
+
   return (
     <footer className="border-t border-white/10 bg-ink text-white">
       <Container width="wide" className="py-14 sm:py-16">

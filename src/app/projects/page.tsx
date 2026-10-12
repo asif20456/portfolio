@@ -3,23 +3,23 @@ import { ProjectsShowcase } from "@/components/projects/ProjectsShowcase";
 import { CtaBanner } from "@/components/sections/CtaBanner";
 import { PageHeader } from "@/components/sections/PageHeader";
 import { Section } from "@/components/ui/Section";
-import { getPublicProjects } from "@/lib/content";
+import { getServerProjects } from "@/lib/firestore-server";
 
 export const metadata: Metadata = {
   title: "Projects",
   description:
-    "Four end-to-end projects by Asif Web Developer: Drive Hub, FormulaForge, Time Twist and Knowledge Quiz — with the stack, the goals and the build decisions behind each one.",
+    "Selected end-to-end projects by Asif Web Developer, with the stack, goals and build decisions behind each one.",
   alternates: { canonical: "/projects" },
 };
 
 export default async function ProjectsPage() {
-  const projects = await getPublicProjects();
+  const projects = await getServerProjects();
 
   return (
     <>
       <PageHeader
         eyebrow="Projects"
-        title="Four products, four different problems."
+        title="A collection of products, each built to solve a problem."
         description="Scroll through each case study in full. Every project lists what it does, the technology behind it, the problem it solves and where to explore it."
         meta={
           <nav aria-label="Jump to project">
@@ -46,7 +46,11 @@ export default async function ProjectsPage() {
       />
 
       <Section size="lg">
-        <ProjectsShowcase projects={projects} />
+        {projects.length > 0 ? (
+          <ProjectsShowcase projects={projects} />
+        ) : (
+          <p className="text-sm text-muted">There are no published projects yet.</p>
+        )}
       </Section>
 
       <CtaBanner

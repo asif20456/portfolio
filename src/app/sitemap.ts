@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
-import { projects } from "@/data/projects";
 import { siteConfig } from "@/data/site";
+import { getServerProjects } from "@/lib/firestore-server";
+
+export const revalidate = 60;
 
 const staticRoutes: Array<{
   path: string;
@@ -15,8 +17,9 @@ const staticRoutes: Array<{
   { path: "/contact", priority: 0.8, changeFrequency: "yearly" },
 ];
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastModified = new Date();
+  const projects = await getServerProjects();
 
   const pages: MetadataRoute.Sitemap = staticRoutes.map((route) => ({
     url: `${siteConfig.url}${route.path === "/" ? "" : route.path}`,

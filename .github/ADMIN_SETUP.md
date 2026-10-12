@@ -71,10 +71,10 @@ published — plus `settings/site`.
 
 ## 9. Verify the public site picks Firestore up
 
-`src/lib/content.ts` reads **published** projects, `order` ASC. While Firestore
-is empty/unconfigured it falls back to the static data in `src/data/projects.ts`,
-so the public portfolio never breaks. Once seeded, the CMS is the source of
-truth and you never edit project data in code again.
+`src/lib/content.ts` reads **published** projects, `order` ASC. When Firebase is
+unconfigured or unavailable, the public portfolio falls back to the static data
+in `src/data/projects.ts`. Once Firebase is configured, Firestore is the source
+of truth: an empty collection means there are no published project cards.
 
 ## 10. Test the security rules
 

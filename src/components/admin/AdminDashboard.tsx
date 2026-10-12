@@ -46,7 +46,6 @@ import {
   type User,
 } from "firebase/auth";
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
@@ -54,6 +53,7 @@ import {
   getDocs,
   orderBy as fsOrderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -128,6 +128,12 @@ function formatDate(ms: number): string {
 
 function isErr(error: unknown): error is Error {
   return error instanceof Error;
+}
+
+function isManagedProjectImage(imageUrl: string, slug: string): boolean {
+  const folder = projectImagePath(slug, "");
+  return imageUrl.includes(folder) ||
+    imageUrl.toLowerCase().includes(encodeURIComponent(folder).toLowerCase());
 }
 
 /** Human-facing wording for the Firebase error codes the admin will hit. */
@@ -1003,17 +1009,21 @@ function ProjectsList({
     try {
       const db = getDb();
       const storage = getFirebaseStorage();
-      if (!db || !storage) throw new Error("Firebase is not configured.");
+      if (!db) throw new Error("Firebase is not configured.");
       await deleteDoc(doc(db, COLLECTION, deleting.slug));
-      if (deleting.imageUrl && deleting.imageUrl.includes(projectImagePath(deleting.slug, ""))) {
-        // Best-effort cleanup; never block the delete on Storage errors.
-        try {
-          await deleteObject(ref(storage, deleting.imageUrl));
-        } catch {
-          /* file already gone or replaced by a URL outside this folder */
+      let cleanupWarning = "";
+      if (deleting.imageUrl && isManagedProjectImage(deleting.imageUrl, deleting.slug)) {
+        if (!storage) {
+          cleanupWarning = "Its image could not be cleaned up because Firebase Storage is unavailable.";
+        } else {
+          try {
+            await deleteObject(ref(storage, deleting.imageUrl));
+          } catch (error) {
+            cleanupWarning = `Image cleanup failed: ${isErr(error) ? error.message : "Unknown Storage error."}`;
+          }
         }
       }
-      pushToast("success", "Project deleted successfully.");
+      pushToast("success", cleanupWarning ? `Project deleted. ${cleanupWarning}` : "Project deleted successfully.");
       setDeleting(null);
       setConfirmText("");
       await onChanged();
@@ -1199,7 +1209,7 @@ function ProjectEditor({
   const [busy, setBusy] = useState(false);
   const [saveLabel, setSaveLabel] = useState("Saving…");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const slugTouched = useRef(false);
+  const slugTouched = useRef(editing);
 
   /* GitHub import */
   const [repoUrl, setRepoUrl] = useState("");
@@ -1321,12 +1331,17 @@ function ProjectEditor({
         await updateDoc(doc(db, COLLECTION, existingDoc.slug), payload);
         pushToast("success", "Project updated successfully.");
       } else {
-        await addDoc(collection(db, COLLECTION), {
-          ...payload,
-          createdAt: serverTimestamp(),
-        } as Record<string, unknown>);
-        // Keep slugs unique-ish if the admin created one that already exists in
-        // another tab; validateForm already guards against known slugs.
+        const projectRef = doc(db, COLLECTION, payload.slug);
+        await runTransaction(db, async (transaction) => {
+          const existing = await transaction.get(projectRef);
+          if (existing.exists()) {
+            throw new Error("A project with this slug already exists.");
+          }
+          transaction.set(projectRef, {
+            ...payload,
+            createdAt: serverTimestamp(),
+          });
+        });
         pushToast("success", "Project created successfully.");
       }
       onDone();
@@ -1383,7 +1398,7 @@ function ProjectEditor({
         <Field
           label="Slug"
           error={errors.slug}
-          hint="Used in the public URL: /projects/your-slug"
+          hint={editing ? "Project URLs stay fixed after creation." : "Used in the public URL: /projects/your-slug"}
         >
           <input
             value={form.slug}
@@ -1391,6 +1406,7 @@ function ProjectEditor({
               slugTouched.current = true;
               set("slug", slugify(e.target.value));
             }}
+            readOnly={editing}
             className={`${inputClass} font-mono text-xs`}
             required
           />
