@@ -1,189 +1,220 @@
 import type { Project } from "@/lib/types";
-import { placeholderGithub, placeholderLinks } from "./site";
 
-/**
- * ---------------------------------------------------------------------------
- * PROJECTS
- * ---------------------------------------------------------------------------
- * Single source of truth for the four Phase 1 case studies.
- *
- * Phase 2 note: the `Project` shape in `src/lib/types.ts` is intentionally
- * storage-agnostic. Replacing this file with a Prisma query
- * (`prisma.project.findMany()`) requires no component changes.
- *
- * Review note: goals/features/highlights are written from the supplied project
- * descriptions. Refine the wording here — nowhere else.
- */
 export const projects: Project[] = [
   {
     slug: "drive-hub",
     index: "01",
     title: "Drive Hub",
-    category: "Automotive platform",
-    tagline:
-      "A modern automotive platform for vehicle discovery, management and booking.",
+    category: "Automotive / Car Rental",
+    tagline: "A modern Pakistan car rental platform built around verified fleets.",
     summary:
-      "Drive Hub brings vehicle discovery, management and booking into one platform, pairing a fast public catalogue with an authenticated dashboard.",
+      "Discover rental fleets by city, compare vehicle categories and manage bookings across a multi-tenant car rental platform.",
     overview:
-      "Drive Hub is an automotive platform built to make the path from browsing to booking feel short. A fast, filterable catalogue handles discovery, while a protected dashboard gives signed-in users a single place to manage vehicles, bookings and account state. Next.js handles routing and rendering, and Firebase backs authentication and the live data layer so the interface updates as data changes.",
-    technologies: [
-      "Next.js",
-      "Firebase",
-      "JavaScript",
-      "Authentication",
-      "Dashboard",
-    ],
+      "Drive Hub helps people discover verified rental fleets in Pakistan. Browse vehicles by city and category, compare pricing and use the booking experience, with Firebase Authentication and Cloud Firestore supporting its multi-tenant architecture.",
+    technologies: ["Firebase Authentication", "Cloud Firestore"],
     goals: [
-      "Make vehicle discovery quick by keeping search and filtering in one responsive catalogue instead of spreading vehicles across pages.",
-      "Give every signed-in user a dashboard where vehicles, bookings and account state are managed in a single place.",
-      "Keep account and vehicle data consistent in real time rather than requiring manual refreshes.",
-      "Treat mobile as the primary browsing surface, since most people research vehicles on a phone.",
-      "Keep the public catalogue and the authenticated dashboard cleanly separated so each can evolve independently.",
+      "Bring city-based vehicle discovery, rental fleet browsing, pricing and booking management together in one platform.",
     ],
     features: [
-      "Sign-up, sign-in and password flows with protected routes",
-      "Vehicle catalogue with search and filtering",
-      "Guided booking flow from selection through to confirmation",
-      "Personal dashboard for managing saved vehicles and bookings",
-      "Real-time data synchronisation backed by Firebase",
-      "Fully responsive layouts from small phones up to desktop",
+      "Vehicle categories",
+      "City-based search",
+      "Rental fleet discovery",
+      "Booking functionality",
+      "Multi-tenant architecture",
+      "Firebase Authentication and Cloud Firestore",
     ],
-    highlights: [
-      "Separated public and authenticated areas with route groups so protected screens never leak into the public bundle.",
-      "Centralised all Firebase access behind a small data module, keeping queries out of presentation components.",
-      "Built reusable form, field and button primitives so auth and booking screens stayed visually consistent.",
-      "Handled loading, empty and error states explicitly instead of assuming the happy path.",
-    ],
+    highlights: [],
     visual: "dashboard",
-    accent: "#2563EB",
-    liveUrl: placeholderLinks.live,
-    githubUrl: placeholderGithub,
-    coverImage: null,
+    accent: "#B91C1C",
+    liveUrl: "https://drive-hub-xrw3.vercel.app/",
+    alternateUrls: ["https://drive-hub-2p95.vercel.app/"],
+    githubUrl: null,
+    coverImage: "/projects/drive-hub.png",
+    featured: true,
   },
   {
-    slug: "formulaforge",
+    slug: "sign-in-page",
     index: "02",
-    title: "FormulaForge",
-    category: "Educational tool",
-    tagline:
-      "An educational scientific calculator that unifies maths, physics and chemistry tools.",
+    title: "Sign In Page",
+    category: "Authentication / UI Design",
+    tagline: "A social-inspired welcome and account creation experience.",
     summary:
-      "FormulaForge combines mathematics, physics and chemistry tools into a single responsive web app that works offline and installs like a native application.",
+      "A responsive authentication interface centered on a social-style welcome, registration and sign-in experience.",
     overview:
-      "FormulaForge is a modern educational scientific calculator that gathers maths, physics and chemistry tooling into one focused web experience. Rather than splitting each subject into its own product, it presents a unified workspace with a scientific input surface and a formula library that spans all three disciplines. It is built as a Progressive Web App, so it installs to a home screen and keeps working without a connection — a real advantage for students working through problem sets anywhere.",
-    technologies: ["HTML", "CSS", "JavaScript", "PWA"],
+      "Sign In Page presents account creation and sign-in in a social-inspired interface. Its split-screen composition pairs a welcoming introduction with a focused, responsive account form.",
+    technologies: [],
     goals: [
-      "Bring mathematics, physics and chemistry tools together so students stop switching between separate apps.",
-      "Keep the interface responsive and readable on a phone, where most study sessions actually happen.",
-      "Work reliably offline, because study does not always happen on a good connection.",
-      "Be installable so it behaves like a native application rather than another browser tab.",
+      "Make account registration, password confirmation and the welcome experience accessible in a responsive authentication layout.",
     ],
     features: [
-      "Scientific calculator with expression input and evaluation",
-      "Formula library grouped across maths, physics and chemistry",
-      "Unit-aware results with readable, formatted output",
-      "Offline support through a service worker cache",
-      "Installable to home screen as a Progressive Web App",
-      "Adaptive keypad and layout for touch and desktop input",
+      "User registration",
+      "Sign-in interface",
+      "Password confirmation",
+      "Welcome experience",
+      "Responsive authentication layout",
     ],
-    highlights: [
-      "Built as a Progressive Web App end to end, including a manifest and an offline caching strategy, with no framework overhead.",
-      "Kept the calculation core separate from the rendering layer so expression logic stays testable on its own.",
-      "Handled both keyboard and touch input as first-class paths instead of bolting mobile support on afterwards.",
-      "Used plain HTML, CSS and JavaScript deliberately, which keeps the load tiny and the app fast on low-end devices.",
-    ],
-    visual: "calculator",
-    accent: "#F5B942",
-    liveUrl: placeholderLinks.live,
-    githubUrl: placeholderGithub,
-    coverImage: null,
+    highlights: [],
+    visual: "dashboard",
+    accent: "#8B5CF6",
+    liveUrl: "https://sign-in-page-three-green.vercel.app/",
+    githubUrl: null,
+    coverImage: "/projects/sign-in-page.png",
   },
   {
-    slug: "time-twist",
+    slug: "weather-today",
     index: "03",
-    title: "Time Twist",
-    category: "Utility application",
-    tagline:
-      "A fullscreen, offline-friendly time and clock experience for desktop and mobile.",
+    title: "Weather Today",
+    category: "Weather Application",
+    tagline: "A live weather companion with city search and flexible units.",
     summary:
-      "Time Twist is a time and clock experience built around a clean fullscreen display, with offline-friendly behaviour and layouts designed for both desktop and mobile.",
+      "Look up a city, explore current weather information and switch between Celsius and Fahrenheit, powered by Open-Meteo.",
     overview:
-      "Time Twist explores what a clock can be when it is treated as a product rather than a utility. The core experience is a fullscreen display that reads clearly from across a room on a desktop, and stays legible one-handed on a phone. It is built with Next.js and shipped as a Progressive Web App so it can be installed and used offline, making it practical as a always-on display.",
-    technologies: ["Next.js", "JavaScript", "PWA"],
+      "Weather Today is a weather application powered by Open-Meteo. Visitors can search for a city, review weather information and choose Celsius or Fahrenheit.",
+    technologies: ["Open-Meteo"],
     goals: [
-      "Make time readable at a glance, including from a distance on a fullscreen display.",
-      "Feel equally considered on desktop and mobile rather than being a scaled-down version of one layout.",
-      "Stay usable without a network connection by shipping as an installable Progressive Web App.",
-      "Keep the interface quiet — the time is the content, so nothing should compete with it.",
+      "Make city weather lookups easy to scan and let visitors choose their preferred temperature unit.",
     ],
     features: [
-      "Fullscreen clock display with a distraction-free layout",
-      "Format and layout modes that adapt across desktop and mobile",
-      "Offline-friendly behaviour backed by service worker caching",
-      "Installable as a Progressive Web App",
-      "Responsive typography that scales cleanly from phone to large display",
+      "City search",
+      "Weather information",
+      "Celsius/Fahrenheit switching",
+      "Open-Meteo API integration",
     ],
-    highlights: [
-      "Designed the fullscreen experience first, then derived the smaller layouts from it so the hierarchy survived the shrink.",
-      "Shipped PWA plumbing — manifest and service worker — so the app installs and runs offline.",
-      "Used fluid type and viewport-relative sizing to keep the display balanced across screen sizes without breakpoint overload.",
-      "Kept the JavaScript surface small: the display updates are cheap and never run expensive continuous work.",
-    ],
+    highlights: [],
     visual: "time",
-    accent: "#1E293B",
-    liveUrl: placeholderLinks.live,
-    githubUrl: placeholderGithub,
-    coverImage: null,
+    accent: "#0EA5E9",
+    liveUrl: "https://weather-today-tan.vercel.app/",
+    githubUrl: null,
+    coverImage: "/projects/weather-today.png",
   },
   {
     slug: "knowledge-quiz",
     index: "04",
     title: "Knowledge Quiz",
-    category: "Interactive learning",
-    tagline:
-      "An interactive knowledge-testing platform with levels, scoring, timers and statistics.",
+    category: "Education / Interactive Application",
+    tagline: "A 1,197-question challenge across eight categories and three levels.",
     summary:
-      "Knowledge Quiz is an interactive knowledge-testing platform built on a custom quiz engine, with difficulty levels, scoring, timers and per-session statistics.",
+      "Choose a category and difficulty, race the timer, and see your score in an interactive knowledge-testing platform.",
     overview:
-      "Knowledge Quiz is built around its own quiz engine rather than a third-party widget. The engine handles question flow, difficulty levels, timing and scoring, while the interface turns those mechanics into something people actually want to play through. Sessions end with statistics that show how the run went, so the result is more than a single number.",
-    technologies: ["HTML", "CSS", "JavaScript", "Quiz Engine"],
+      "Knowledge Quiz is an interactive knowledge-testing platform with 1,197 questions across eight categories. Visitors can choose Beginner, Intermediate or Advanced difficulty, answer timed questions and review their quiz results.",
+    technologies: [],
     goals: [
-      "Own the quiz logic outright so question flow, timing and scoring behave exactly as intended.",
-      "Give people a reason to replay by adding difficulty levels rather than a single fixed run.",
-      "Turn each attempt into readable feedback through scoring and session statistics.",
-      "Keep the interface fast and fully responsive so the quiz never feels like it is loading.",
+      "Give visitors a clear way to choose a category and difficulty, play a timed quiz and review the result.",
     ],
     features: [
-      "Custom quiz engine driving question flow and progression",
-      "Multiple difficulty levels that change the challenge",
-      "Timed questions and a live countdown",
-      "Scoring with immediate answer feedback",
-      "End-of-session statistics summarising the attempt",
-      "Responsive layout tuned for both phone and desktop play",
+      "1,197 questions",
+      "Eight categories",
+      "Beginner, Intermediate and Advanced levels",
+      "Timed questions",
+      "Scoring system",
+      "Quiz results",
     ],
-    highlights: [
-      "Separated engine state from UI state, so quiz rules stay in one place and the view simply renders them.",
-      "Wrote the whole experience in vanilla JavaScript, which keeps the initial load minimal and the interaction instant.",
-      "Designed the timer and scoring as engine concerns rather than view concerns, avoiding drift between what is shown and what is scored.",
-      "Made the results screen genuinely useful by surfacing statistics instead of only a final score.",
-    ],
+    highlights: [],
     visual: "quiz",
-    accent: "#64748B",
-    liveUrl: placeholderLinks.live,
-    githubUrl: placeholderGithub,
-    coverImage: null,
+    accent: "#06D6F5",
+    liveUrl: "https://knowledge-quiz-seven.vercel.app/",
+    githubUrl: null,
+    coverImage: "/projects/knowledge-quiz.png",
+  },
+  {
+    slug: "formulaforge",
+    index: "05",
+    title: "FormulaForge",
+    category: "Productivity / Scientific Calculator",
+    tagline: "An offline-first calculator and formula reference for everyday study.",
+    summary:
+      "Switch between calculator, math, physics and chemistry modes, with calculation history, memory functions and 45 formula references.",
+    overview:
+      "FormulaForge brings calculator tools and a formula reference together in an offline-first application. It includes normal calculator, math, physics and chemistry modes, calculation history, memory functions, 45 formula references, theme switching and PWA offline support.",
+    technologies: [],
+    goals: [
+      "Bring calculation tools and a multi-subject formula reference together in an application that supports offline use.",
+    ],
+    features: [
+      "Normal calculator",
+      "Math mode",
+      "Physics mode",
+      "Chemistry mode",
+      "Calculation history",
+      "Memory functions",
+      "45 formula references",
+      "Dark/light theme",
+      "PWA offline support",
+    ],
+    highlights: [],
+    visual: "calculator",
+    accent: "#10B981",
+    liveUrl: "https://formula-forge-taupe.vercel.app/",
+    githubUrl: null,
+    coverImage: "/projects/formulaforge.png",
+  },
+  {
+    slug: "watch-house",
+    index: "06",
+    title: "Watch House",
+    category: "E-commerce / Luxury Watches",
+    tagline: "A considered storefront for discovering premium watches.",
+    summary:
+      "Explore watch collections, browse featured pieces and narrow the catalog by product category, brand and search.",
+    overview:
+      "Watch House is a watch discovery and shopping experience built around curated collections, product categories, search and filtering, featured watches and brand discovery. It also includes an admin interface.",
+    technologies: [],
+    goals: [
+      "Help shoppers discover watches through collections, product categories, search and brand browsing.",
+    ],
+    features: [
+      "Watch collections",
+      "Product categories",
+      "Search and filtering",
+      "Featured watches",
+      "Brand discovery",
+      "Admin interface",
+    ],
+    highlights: [],
+    visual: "time",
+    accent: "#B77932",
+    liveUrl: "https://watch-house-hal7.vercel.app/",
+    githubUrl: null,
+    coverImage: "/projects/watch-house.png",
+  },
+  {
+    slug: "mobilestore",
+    index: "07",
+    title: "MobileStore",
+    category: "E-commerce / Smartphone Comparison",
+    tagline: "Compare smartphone specifications and market rates in one place.",
+    summary:
+      "Search phones, filter by brand and budget, compare specifications, cameras and benchmarks, and switch between six currencies.",
+    overview:
+      "MobileStore is a smartphone specification and market-rate comparison platform. Visitors can search and filter phones, view technical specifications and benchmark information, compare cameras side by side and browse rates in six international currencies. The platform also includes an admin dashboard.",
+    technologies: [],
+    goals: [
+      "Make smartphone research easier by bringing market rates, technical specifications and side-by-side comparison together.",
+    ],
+    features: [
+      "Smartphone search",
+      "Brand filters",
+      "Six international currencies",
+      "Budget filtering",
+      "Technical specifications",
+      "Benchmark information",
+      "Camera comparisons",
+      "Side-by-side product comparison",
+      "Admin dashboard",
+    ],
+    highlights: [],
+    visual: "dashboard",
+    accent: "#38BDF8",
+    liveUrl: "https://mobile-store-2.vercel.app/",
+    githubUrl: null,
+    coverImage: "/projects/mobilestore.png",
   },
 ];
 
-/** Navigation-ordered list — used by sitemap, footer and prev/next links. */
 export function getAllProjects(): Project[] {
   return projects;
 }
 
-/**
- * Async accessor shaped like a future data-layer call. Phase 2 can reimplement
- * this against Prisma without touching consumers.
- */
 export async function getProjects(): Promise<Project[]> {
   return projects;
 }

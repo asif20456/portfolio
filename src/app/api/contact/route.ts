@@ -57,6 +57,7 @@ export async function POST(request: Request) {
     const sanitized = {
       name: result.data.name.replace(/[<>]/g, "").trim(),
       email: result.data.email.trim().toLowerCase(),
+      subject: (result.data.subject ?? "Portfolio enquiry").replace(/[<>]/g, "").trim(),
       message: result.data.message.replace(/[<>]/g, "").trim(),
     };
 
@@ -64,6 +65,7 @@ export async function POST(request: Request) {
       fields: {
         name: { stringValue: sanitized.name },
         email: { stringValue: sanitized.email },
+        subject: { stringValue: sanitized.subject },
         message: { stringValue: sanitized.message },
         status: { stringValue: "UNREAD" },
         createdAt: { timestampValue: new Date().toISOString() },

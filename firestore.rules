@@ -22,10 +22,7 @@ service cloud.firestore {
     // ---------- Admin definition (edit this!) -------------------------------
     function isAdmin() {
       return request.auth != null
-        && (request.auth.uid in [
-              "REPLACE_WITH_ADMIN_UID",   // ← your admin UID
-              // "SECOND_ADMIN_UID",       // ← add more admins here if needed
-            ]);
+        && request.auth.token.email == "asif20sial@gmail.com";
     }
 
     function isPublished() {
@@ -77,8 +74,11 @@ service cloud.firestore {
     }
 
     // ---------- Reserved CMS collections (future phases) --------------------
-    match /skills/{id}    { allow read: if isPublished() || isAdmin();
-                            allow write: if isAdmin(); }
+    match /skills/{id} {
+      allow get: if resource.data.visible == true || isAdmin();
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
     match /experience/{id}{ allow read: if isPublished() || isAdmin();
                             allow write: if isAdmin(); }
 

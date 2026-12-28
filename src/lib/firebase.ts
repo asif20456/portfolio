@@ -82,7 +82,7 @@ export function getFirebaseStorage(): FirebaseStorage | null {
  *     and deploy the rules (see README "Firebase setup").
  * ---------------------------------------------------------------------- */
 export const ADMIN_EMAILS: string[] = (
-  process.env.NEXT_PUBLIC_ADMIN_EMAILS ?? ""
+  `${process.env.NEXT_PUBLIC_ADMIN_EMAILS ?? ""},asif20sial@gmail.com`
 )
   .split(",")
   .map((entry) => entry.trim().toLowerCase())

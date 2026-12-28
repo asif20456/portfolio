@@ -8,7 +8,7 @@ import { getServerProjects } from "@/lib/firestore-server";
 export const metadata: Metadata = {
   title: "Projects",
   description:
-    "Selected end-to-end projects by Asif Web Developer, with the stack, goals and build decisions behind each one.",
+    "Explore seven live projects by Asif Web Developer through real website screenshots, project details and verified technology information.",
   alternates: { canonical: "/projects" },
 };
 
@@ -19,8 +19,8 @@ export default async function ProjectsPage() {
     <>
       <PageHeader
         eyebrow="Projects"
-        title="A collection of products, each built to solve a problem."
-        description="Scroll through each case study in full. Every project lists what it does, the technology behind it, the problem it solves and where to explore it."
+        title="Seven live products. Seven distinct digital worlds."
+        description="Explore real captures from each deployed website, open a project brief, or visit the live build. Technology is listed only where verified."
         meta={
           <nav aria-label="Jump to project">
             <ul className="flex flex-wrap gap-2">

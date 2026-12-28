@@ -16,10 +16,7 @@ service firebase.storage {
     match /portfolio/projects/{slug}/{fileName} {
       allow read: if true;
       allow write, delete: if request.auth != null
-        && request.auth.uid in [
-             "REPLACE_WITH_ADMIN_UID",   // ← same UID as firestore.rules
-             // "SECOND_ADMIN_UID",
-           ]
+        && request.auth.token.email == "asif20sial@gmail.com"
         && request.resource.size < 5 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|png|webp|avif)');
     }

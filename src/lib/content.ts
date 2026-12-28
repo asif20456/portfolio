@@ -45,8 +45,10 @@ function toPublicProject(data: DocumentData, fallbackIndex: number): Project {
     visual: (doc_.visual as Project["visual"]) ?? "dashboard",
     accent: doc_.accent ?? "#2563EB",
     liveUrl: doc_.liveUrl || null,
+    alternateUrls: doc_.alternateUrls ?? [],
     githubUrl: doc_.githubUrl || null,
     coverImage: doc_.imageUrl || null,
+    featured: doc_.featured ?? false,
   };
 }
 

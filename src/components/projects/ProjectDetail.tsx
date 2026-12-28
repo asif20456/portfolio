@@ -98,20 +98,22 @@ export function ProjectDetail({ project, previous, next }: ProjectDetailProps) {
                 </p>
               </Reveal>
 
-              <Reveal delay={0.18} y={16}>
-                <ul
-                  aria-label="Technology stack"
-                  className="mt-7 flex flex-wrap gap-2"
-                >
-                  {project.technologies.map((technology, index) => (
-                    <li key={technology}>
-                      <Tag tone={index === 0 ? "accent" : "neutral"}>
-                        {technology}
-                      </Tag>
-                    </li>
-                  ))}
-                </ul>
-              </Reveal>
+              {project.technologies.length > 0 ? (
+                <Reveal delay={0.18} y={16}>
+                  <ul
+                    aria-label="Verified technology and service details"
+                    className="mt-7 flex flex-wrap gap-2"
+                  >
+                    {project.technologies.map((technology, index) => (
+                      <li key={technology}>
+                        <Tag tone={index === 0 ? "accent" : "neutral"}>
+                          {technology}
+                        </Tag>
+                      </li>
+                    ))}
+                  </ul>
+                </Reveal>
+              ) : null}
 
               <Reveal delay={0.24} y={16}>
                 <div className="mt-9 flex flex-wrap gap-3">
@@ -138,6 +140,19 @@ export function ProjectDetail({ project, previous, next }: ProjectDetailProps) {
                     </ButtonLink>
                   ) : null}
 
+                  {project.alternateUrls?.map((url, index) => (
+                    <ButtonLink
+                      key={url}
+                      href={url}
+                      size="lg"
+                      variant="secondary"
+                      icon={<ExternalLink />}
+                      aria-label={`Open alternate ${project.title} deployment ${index + 1} in a new tab`}
+                    >
+                      Alternate deployment
+                    </ButtonLink>
+                  ))}
+
                   {!hasAnyLink ? (
                     <ButtonLink href="/contact" size="lg" icon={<ArrowRight />}>
                       Ask about this project
@@ -151,6 +166,8 @@ export function ProjectDetail({ project, previous, next }: ProjectDetailProps) {
               <ProjectVisual
                 variant={project.visual}
                 accent={project.accent}
+                coverImage={project.coverImage}
+                title={project.title}
                 className="aspect-[400/260] w-full shadow-soft"
               />
             </Reveal>
@@ -181,7 +198,7 @@ export function ProjectDetail({ project, previous, next }: ProjectDetailProps) {
               <FactRow label="Category" value={project.category} />
               <FactRow
                 label="Primary stack"
-                value={project.technologies.slice(0, 3).join(" · ")}
+                value={project.technologies.slice(0, 3).join(" · ") || "Not specified"}
               />
               <FactRow
                 label="Full stack"

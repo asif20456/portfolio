@@ -1,24 +1,17 @@
-import { ProjectScene } from "@/components/projects/ProjectScene";
+import { ProjectCard } from "@/components/projects/ProjectCard";
 import { projects as fallbackProjects } from "@/data/projects";
 
 interface ProjectsShowcaseProps {
   projects?: typeof fallbackProjects;
 }
 
-/**
- * Renders every project as its own scroll scene with alternating composition.
- * Shared by the projects index so the experience stays identical anywhere it
- * is embedded.
- */
-export function ProjectsShowcase({ projects = fallbackProjects }: ProjectsShowcaseProps) {
+export function ProjectsShowcase({
+  projects = fallbackProjects,
+}: ProjectsShowcaseProps) {
   return (
-    <div className="space-y-24 sm:space-y-32 lg:space-y-40">
+    <div className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 lg:grid-cols-12 lg:gap-6">
       {projects.map((project, index) => (
-        <ProjectScene
-          key={project.slug}
-          project={project}
-          reversed={index % 2 === 1}
-        />
+        <ProjectCard key={project.slug} project={project} index={index} />
       ))}
     </div>
   );

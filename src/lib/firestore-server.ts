@@ -55,8 +55,10 @@ function toProject(doc_: RestDoc, index: number): Project {
     visual: (f.visual?.stringValue as Project["visual"]) ?? "dashboard",
     accent: f.accent?.stringValue ?? "#2563EB",
     liveUrl: f.liveUrl?.stringValue || null,
+    alternateUrls: listOf("alternateUrls"),
     githubUrl: f.githubUrl?.stringValue || null,
     coverImage: f.imageUrl?.stringValue || null,
+    featured: f.featured?.booleanValue ?? false,
   };
 }
 

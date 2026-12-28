@@ -7,6 +7,7 @@ import {
   useSpring,
 } from "framer-motion";
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { ReactNode } from "react";
 import type { ProjectVisualVariant } from "@/lib/types";
@@ -342,6 +343,8 @@ function useFinePointer() {
 export function ProjectVisual({
   variant,
   accent,
+  coverImage,
+  title = "Project",
   className,
 }: ProjectVisualProps) {
   const Scene = scenes[variant];
@@ -379,24 +382,38 @@ export function ProjectVisual({
           background: `radial-gradient(110% 80% at 12% 0%, ${accent}, transparent 62%)`,
         }}
       />
-      <div
-        aria-hidden="true"
-        className="blueprint-grid absolute inset-0 opacity-50"
-      />
-
-      {/* Inner scene — scales up a touch on hover. */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-[1.02]"
-      >
-        <svg
-          viewBox="0 0 400 260"
-          role="presentation"
-          className="drift relative block h-full w-full"
-        >
-          <Scene accent={accent} />
-        </svg>
-      </div>
+      {coverImage ? (
+        <div className="absolute inset-0 overflow-hidden">
+          <Image
+            src={coverImage}
+            alt={`${title} live website screenshot`}
+            fill
+            unoptimized
+            sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 700px"
+            className="object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-transparent" />
+        </div>
+      ) : (
+        <>
+          <div
+            aria-hidden="true"
+            className="blueprint-grid absolute inset-0 opacity-50"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+          >
+            <svg
+              viewBox="0 0 400 260"
+              role="presentation"
+              className="drift relative block h-full w-full"
+            >
+              <Scene accent={accent} />
+            </svg>
+          </div>
+        </>
+      )}
 
       {/* Cursor-following glow — rendered for fine pointers only. */}
       {glowEnabled ? (
@@ -420,5 +437,7 @@ export function ProjectVisual({
 interface ProjectVisualProps {
   variant: ProjectVisualVariant;
   accent: string;
+  coverImage?: string | null;
+  title?: string;
   className?: string;
 }

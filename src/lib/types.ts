@@ -1,9 +1,8 @@
 /**
  * Shared domain types.
  *
- * Phase 1 reads these from static files in `src/data`. Phase 2 can hydrate the
- * exact same shapes from PostgreSQL/Prisma through a server layer without any
- * component needing to change.
+ * Curated project records and the Firestore-backed public CMS use these shared
+ * shapes so detail pages and cards consume the same data contract.
  */
 
 export type SkillTier = "core" | "working" | "exploring";
@@ -48,10 +47,13 @@ export interface Project {
   visual: ProjectVisualVariant;
   /** Hex accent used for that project's scene. */
   accent: string;
-  /** Phase 2 replaces these placeholders / swaps in a CDN image. */
+  /** Local captured screenshot or uploaded Cloud Storage image URL. */
   liveUrl: string | null;
+  /** Additional deploys of this same project, not separate portfolio entries. */
+  alternateUrls?: string[];
   githubUrl: string | null;
   coverImage: string | null;
+  featured?: boolean;
 }
 
 export interface JourneyStage {
@@ -103,9 +105,11 @@ export interface ProjectDoc {
   /** Hex accent used for that project's scene. */
   accent: string;
   liveUrl: string;
+  alternateUrls?: string[];
   githubUrl: string;
   /** Cloud Storage download URL, or empty string when none. */
   imageUrl: string;
+  screenshots?: string[];
   logoUrl: string;
   featured: boolean;
   published: boolean;

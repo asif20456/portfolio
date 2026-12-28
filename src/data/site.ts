@@ -62,23 +62,10 @@ export const socialLinks: SocialLink[] = [
 ];
 
 /**
- * TODO(links): central placeholders for external project links. Swap these two
- * values for the real destinations and every project updates at once.
- */
-export const placeholderLinks = {
-  live: "https://example.com",
-} as const;
-
-export const placeholderGithub = "https://github.com/";
-
-/**
  * Contact form delivery mode.
  *
- * Phase 1 ships "demo": the form validates and simulates a send, and the
- * success state honestly points visitors at the direct email address because no
- * backend is wired up yet.
- *
- * TODO(Phase 2): implement `POST /api/contact` and switch this to "live".
+ * The contact form posts to the application API, which validates and rate-limits
+ * submissions before writing them to Firestore.
  */
 export type ContactFormMode = "demo" | "live";
 export const contactFormMode: ContactFormMode = "live";

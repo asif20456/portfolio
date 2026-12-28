@@ -29,8 +29,9 @@ NEXT_PUBLIC_ADMIN_EMAILS=your-admin-email@example.com
 ## 3. Enable Authentication
 
 1. Build → **Authentication** → Get started.
-2. Enable **Email/Password**.
-3. Users → **Add user** — this is your admin account (email + password).
+2. Enable **Google** as a sign-in provider.
+3. Make sure `asif20sial@gmail.com` can sign in and use the dashboard; no
+   password is stored in this application.
 
 ## 4. Create Firestore
 
@@ -43,9 +44,9 @@ NEXT_PUBLIC_ADMIN_EMAILS=your-admin-email@example.com
 
 ## 6. Configure admin authorization (2 places)
 
-1. **Rules:** open `firestore.rules` and `storage.rules`, replace every
-   `REPLACE_WITH_ADMIN_UID` with the **UID** shown in Authentication → Users.
-2. **UI allowlist:** keep `NEXT_PUBLIC_ADMIN_EMAILS` matching that account's email.
+1. **Rules:** `firestore.rules` and `storage.rules` authorize
+   `asif20sial@gmail.com` directly by its Firebase Auth email claim.
+2. **UI allowlist:** keep `NEXT_PUBLIC_ADMIN_EMAILS=asif20sial@gmail.com`.
 
 ## 7. Deploy the rules
 
@@ -63,15 +64,16 @@ firebase deploy --only firestore:rules,storage
 ```bash
 npm i -D firebase-admin
 # download service account key as service-account.json (see script header)
-node scripts/migrate-projects.mjs
+npx tsx scripts/migrate-projects.mjs
 ```
 
-Seeds Drive Hub (1), FormulaForge (2), Time Twist (3), Knowledge Quiz (4) — all
-published — plus `settings/site`.
+Seeds the seven deployed projects from `src/data/projects.ts` as published
+documents. Existing documents outside that set are left alone; the legacy
+Time Twist document is unpublished and retained as a draft.
 
 ## 9. Verify the public site picks Firestore up
 
-`src/lib/content.ts` reads **published** projects, `order` ASC. When Firebase is
+`src/lib/firestore-server.ts` reads **published** projects, `order` ASC. When Firebase is
 unconfigured or unavailable, the public portfolio falls back to the static data
 in `src/data/projects.ts`. Once Firebase is configured, Firestore is the source
 of truth: an empty collection means there are no published project cards.

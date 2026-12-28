@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 interface ContactValues {
   name: string;
   email: string;
+  subject: string;
   message: string;
 }
 
@@ -17,11 +18,11 @@ type FieldName = keyof ContactValues;
 type FieldErrors = Partial<Record<FieldName, string>>;
 type Status = "idle" | "submitting" | "success" | "error";
 
-const EMPTY_VALUES: ContactValues = { name: "", email: "", message: "" };
+const EMPTY_VALUES: ContactValues = { name: "", email: "", subject: "", message: "" };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-const FIELD_ORDER: FieldName[] = ["name", "email", "message"];
+const FIELD_ORDER: FieldName[] = ["name", "email", "subject", "message"];
 
 const fieldBaseClasses =
   "w-full rounded-xl border bg-paper px-4 text-sm text-ink transition-colors duration-200 placeholder:text-muted/60 focus:outline-none focus-visible:outline-none";
@@ -38,6 +39,10 @@ function validate(values: ContactValues): FieldErrors {
     errors.email = "Please enter your email address.";
   } else if (!EMAIL_PATTERN.test(email)) {
     errors.email = "Please enter a valid email address, for example name@example.com.";
+  }
+
+  if (values.subject.trim().length < 2) {
+    errors.subject = "Please add a subject.";
   }
 
   const message = values.message.trim();
@@ -58,7 +63,7 @@ export function ContactForm() {
 
   const fieldRefs = useRef<
     Record<FieldName, HTMLInputElement | HTMLTextAreaElement | null>
-  >({ name: null, email: null, message: null });
+  >({ name: null, email: null, subject: null, message: null });
 
   const successRef = useRef<HTMLDivElement>(null);
   /** Set while resetting so focus lands on the first field once it remounts. */
@@ -156,10 +161,8 @@ export function ContactForm() {
           ready.
         </h3>
         <p className="mt-3 max-w-lg text-sm leading-relaxed text-ink-muted">
-          Your details passed validation and the form is connected to the
-          application layer. In this preview build delivery is not wired up yet,
-          so if it is time-sensitive please email me directly and I will reply
-          personally.
+          Your message has been submitted successfully. It is now stored with
+          the portfolio inbox and will be available to the administrator.
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -245,6 +248,35 @@ export function ContactForm() {
               fieldBaseClasses,
               "h-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
               errors.email
+                ? "border-red-400 focus:border-red-500"
+                : "border-line-strong focus:border-accent",
+            )}
+          />
+        </Field>
+
+        <Field
+          id="contact-subject"
+          label="Subject"
+          error={errors.subject}
+          hint="A short summary of what you need."
+        >
+          <input
+            ref={(node) => {
+              fieldRefs.current.subject = node;
+            }}
+            id="contact-subject"
+            name="subject"
+            type="text"
+            value={values.subject}
+            disabled={isSubmitting}
+            onChange={(event) => updateField("subject", event.target.value)}
+            aria-invalid={errors.subject ? true : undefined}
+            aria-describedby={describedBy("contact-subject", Boolean(errors.subject))}
+            placeholder="Project enquiry"
+            className={cn(
+              fieldBaseClasses,
+              "h-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+              errors.subject
                 ? "border-red-400 focus:border-red-500"
                 : "border-line-strong focus:border-accent",
             )}

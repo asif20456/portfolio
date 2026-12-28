@@ -39,9 +39,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   browserLocalPersistence,
   onAuthStateChanged,
-  sendPasswordResetEmail,
   setPersistence,
-  signInWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithPopup,
   signOut,
   type User,
 } from "firebase/auth";
@@ -51,6 +51,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
   orderBy as fsOrderBy,
   query,
   runTransaction,
@@ -93,6 +94,25 @@ const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avi
 const VISUALS: ProjectVisualVariant[] = ["dashboard", "calculator", "time", "quiz"];
 
 const DEFAULT_ACCENTS = ["#2563EB", "#F5B942", "#1E293B", "#64748B"];
+
+type SkillDoc = {
+  id: string;
+  name: string;
+  category: string;
+  icon: string;
+  order: number;
+  visible: boolean;
+};
+
+type MessageDoc = {
+  id: string;
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  status: "UNREAD" | "READ";
+  createdAt: number;
+};
 
 const emptySettings: Omit<SiteSettingsDoc, "updatedAt"> = {
   siteName: "Asif Web Developer",
@@ -138,6 +158,8 @@ function isManagedProjectImage(imageUrl: string, slug: string): boolean {
 
 /** Human-facing wording for the Firebase error codes the admin will hit. */
 function authErrorText(code: string): string {
+  if (code.includes("popup-closed")) return "Google sign-in was cancelled.";
+  if (code.includes("popup-blocked")) return "Allow popups and try Google sign-in again.";
   if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("user-not-found")) {
     return "Incorrect email or password.";
   }
@@ -165,8 +187,10 @@ type ProjectForm = {
   visual: ProjectVisualVariant;
   accent: string;
   liveUrl: string;
+  alternateUrls: string;
   githubUrl: string;
   imageUrl: string;
+  screenshots: string;
   logoUrl: string;
   featured: boolean;
   published: boolean;
@@ -188,8 +212,10 @@ const emptyForm: ProjectForm = {
   visual: "dashboard",
   accent: DEFAULT_ACCENTS[0],
   liveUrl: "",
+  alternateUrls: "",
   githubUrl: "",
   imageUrl: "",
+  screenshots: "",
   logoUrl: "",
   featured: false,
   published: false, // imports & new projects start as drafts — never auto-publish
@@ -212,8 +238,10 @@ function formFromDoc(doc_: ProjectDoc): ProjectForm {
     visual: doc_.visual ?? "dashboard",
     accent: doc_.accent ?? DEFAULT_ACCENTS[0],
     liveUrl: doc_.liveUrl ?? "",
+    alternateUrls: (doc_.alternateUrls ?? []).join("\n"),
     githubUrl: doc_.githubUrl ?? "",
     imageUrl: doc_.imageUrl ?? "",
+    screenshots: (doc_.screenshots ?? []).join("\n"),
     logoUrl: doc_.logoUrl ?? "",
     featured: Boolean(doc_.featured),
     published: Boolean(doc_.published),
@@ -239,8 +267,10 @@ function formToDoc(form: ProjectForm) {
     visual: form.visual,
     accent: form.accent,
     liveUrl: form.liveUrl.trim(),
+    alternateUrls: list(form.alternateUrls),
     githubUrl: form.githubUrl.trim(),
     imageUrl: form.imageUrl.trim(),
+    screenshots: list(form.screenshots),
     logoUrl: form.logoUrl.trim(),
     featured: form.featured,
     published: form.published,
@@ -377,6 +407,45 @@ async function fetchSettings(): Promise<SiteSettingsDoc> {
   };
 }
 
+async function fetchSkills(): Promise<SkillDoc[]> {
+  const db = getDb();
+  if (!db) throw new Error("Firebase is not configured.");
+  const snap = await getDocs(query(collection(db, "skills"), fsOrderBy("order", "asc")));
+  return snap.docs.map((snapshot) => {
+    const data = snapshot.data();
+    return {
+      id: snapshot.id,
+      name: String(data.name ?? ""),
+      category: String(data.category ?? ""),
+      icon: String(data.icon ?? ""),
+      order: typeof data.order === "number" ? data.order : 99,
+      visible: data.visible !== false,
+    };
+  });
+}
+
+async function fetchMessages(): Promise<MessageDoc[]> {
+  const db = getDb();
+  if (!db) throw new Error("Firebase is not configured.");
+  const snap = await getDocs(query(collection(db, "messages"), fsOrderBy("createdAt", "desc")));
+  return snap.docs.map((snapshot) => {
+    const data = snapshot.data();
+    const createdAt =
+      typeof data.createdAt === "number"
+        ? data.createdAt
+        : ((data.createdAt as Timestamp | undefined)?.toMillis?.() ?? 0);
+    return {
+      id: snapshot.id,
+      name: String(data.name ?? ""),
+      email: String(data.email ?? ""),
+      subject: String(data.subject ?? ""),
+      message: String(data.message ?? ""),
+      status: data.status === "READ" ? "READ" : "UNREAD",
+      createdAt,
+    };
+  });
+}
+
 function validateForm(form: ProjectForm, existingSlugs: string[]): Record<string, string> {
   const errors: Record<string, string> = {};
   if (form.title.trim().length < 2) errors.title = "At least 2 characters.";
@@ -389,6 +458,8 @@ function validateForm(form: ProjectForm, existingSlugs: string[]): Record<string
   if (form.category.trim().length < 2) errors.category = "Category is required.";
   if (form.liveUrl && !/^https?:\/\//i.test(form.liveUrl)) errors.liveUrl = "Must start with http:// or https://";
   if (form.githubUrl && !/^https?:\/\//i.test(form.githubUrl)) errors.githubUrl = "Must start with http:// or https://";
+  if (form.alternateUrls.split("\n").some((url) => url.trim() && !/^https?:\/\//i.test(url.trim())))
+    errors.alternateUrls = "Each alternate deployment must start with http:// or https://.";
   return errors;
 }
 
@@ -428,7 +499,17 @@ async function fetchGitHubRepo(repoUrl: string) {
  * Main component
  * ========================================================================== */
 
-export type AdminMode = "login" | "dashboard" | "projects" | "new" | "edit" | "settings";
+export type AdminMode =
+  | "login"
+  | "dashboard"
+  | "projects"
+  | "new"
+  | "edit"
+  | "settings"
+  | "profile"
+  | "skills"
+  | "categories"
+  | "messages";
 
 export function AdminDashboard({
   mode = "dashboard",
@@ -447,12 +528,15 @@ export function AdminDashboard({
   const setMode = useCallback((next: AdminMode) => {
     setMode_(next);
     if (next === "login") router.replace("/admin/login");
-    else if (next !== mode_) router.replace(next === "projects" ? "/admin/projects" : `/admin/${next}` === "/admin/dashboard" ? "/admin" : `/admin/${next}`);
+    else if (next !== mode_)
+      router.replace(next === "projects" ? "/admin/projects" : next === "dashboard" ? "/admin" : next === "settings" ? "/admin/settings" : `/admin/${next}`);
   }, [router, mode_]);
 
   /* ---- shared state ---- */
   const [projects, setProjects] = useState<ProjectDoc[] | null>(null);
   const [settings, setSettings] = useState<SiteSettingsDoc | null>(null);
+  const [skills, setSkills] = useState<SkillDoc[] | null>(null);
+  const [messages, setMessages] = useState<MessageDoc[] | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(0);
   const [routeBusy, setRouteBusy] = useState(false);
@@ -500,8 +584,15 @@ export function AdminDashboard({
       try {
         if (mode_ === "settings") {
           setSettings(await fetchSettings());
+        } else if (mode_ === "profile") {
+          setSettings(await fetchSettings());
+        } else if (mode_ === "skills") {
+          setSkills(await fetchSkills());
+        } else if (mode_ === "messages") {
+          setMessages(await fetchMessages());
         } else {
           setProjects(await fetchProjects());
+          if (mode_ === "dashboard") setMessages(await fetchMessages());
         }
       } catch (error) {
         if (!cancelled) pushToast("error", isErr(error) ? error.message : "Unable to load data from Firestore.");
@@ -512,6 +603,31 @@ export function AdminDashboard({
     return () => {
       cancelled = true;
     };
+  }, [authReady, user, isAdmin, mode_, pushToast]);
+
+  useEffect(() => {
+    if (!authReady || !user || !isAdmin || !["dashboard", "messages"].includes(mode_)) return;
+    const db = getDb();
+    if (!db) return;
+    return onSnapshot(
+      query(collection(db, "messages"), fsOrderBy("createdAt", "desc")),
+      (snapshot) => {
+        setMessages(snapshot.docs.map((item) => {
+          const data = item.data();
+          const createdAt = data.createdAt?.toMillis?.() ?? 0;
+          return {
+            id: item.id,
+            name: String(data.name ?? ""),
+            email: String(data.email ?? ""),
+            subject: String(data.subject ?? ""),
+            message: String(data.message ?? ""),
+            status: data.status === "READ" ? "READ" : "UNREAD",
+            createdAt,
+          };
+        }));
+      },
+      () => pushToast("error", "Live message updates could not be established."),
+    );
   }, [authReady, user, isAdmin, mode_, pushToast]);
 
   /* ======================================================================
@@ -535,7 +651,7 @@ export function AdminDashboard({
   }
 
   if (mode_ === "login") {
-    return <LoginScreen pushToast={pushToast} />;
+    return <LoginScreen />;
   }
 
   if (!authReady) {
@@ -556,7 +672,7 @@ export function AdminDashboard({
 
   if (!isAdmin) {
     return (
-      <Shell user={user}>
+      <Shell user={user} messages={messages ?? []}>
         <CalloutCard
           eyebrow="Permission denied"
           title="This account is not an administrator"
@@ -580,20 +696,29 @@ export function AdminDashboard({
   }
 
   return (
-    <Shell user={user}>
-      {routeBusy || (projects === null && mode_ !== "settings") || (mode_ === "settings" && settings === null) ? (
+    <Shell user={user} messages={messages ?? []}>
+      {routeBusy ||
+      (projects === null && !["settings", "profile", "skills", "messages"].includes(mode_)) ||
+      ((mode_ === "settings" || mode_ === "profile") && settings === null) ||
+      (mode_ === "skills" && skills === null) ||
+      (mode_ === "messages" && messages === null) ? (
         <LoadingPanel
           label={
             mode_ === "projects" || mode_ === "dashboard"
               ? "Loading projects…"
-              : mode_ === "settings"
+              : mode_ === "settings" || mode_ === "profile"
                 ? "Loading settings…"
+                : mode_ === "skills"
+                  ? "Loading skills…"
+                  : mode_ === "messages"
+                    ? "Loading messages…"
                 : "Loading…"
           }
         />
       ) : mode_ === "dashboard" ? (
         <Overview
           projects={projects!}
+          messages={messages ?? []}
           go={setMode}
         />
       ) : mode_ === "projects" ? (
@@ -612,6 +737,20 @@ export function AdminDashboard({
           onDone={async () => {
             router.push("/admin/projects");
           }}
+        />
+      ) : mode_ === "skills" ? (
+        <SkillsEditor
+          skills={skills!}
+          onChanged={async () => setSkills(await fetchSkills())}
+          pushToast={pushToast}
+        />
+      ) : mode_ === "categories" ? (
+        <CategoriesManager projects={projects!} />
+      ) : mode_ === "messages" ? (
+        <MessagesManager
+          messages={messages!}
+          onChanged={async () => setMessages(await fetchMessages())}
+          pushToast={pushToast}
         />
       ) : (
         <SettingsEditor
@@ -651,12 +790,16 @@ export function AdminDashboard({
  * Shell: header + sidebar navigation
  * ========================================================================== */
 
-function Shell({ user, children }: { user?: User | null; children: ReactNode }) {
+function Shell({ user, messages = [], children }: { user?: User | null; messages?: MessageDoc[]; children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const router = useRouter();
   const nav = [
     { label: "Dashboard", href: "/admin" },
     { label: "Projects", href: "/admin/projects" },
+    { label: "Categories", href: "/admin/categories" },
+    { label: "Skills", href: "/admin/skills" },
+    { label: "Profile", href: "/admin/profile" },
+    { label: `Messages${messages.filter((message) => message.status !== "READ").length ? ` (${messages.filter((message) => message.status !== "READ").length})` : ""}`, href: "/admin/messages" },
     { label: "Settings", href: "/admin/settings" },
   ] as const;
 
@@ -686,6 +829,7 @@ function Shell({ user, children }: { user?: User | null; children: ReactNode }) 
               <p className="font-display text-sm font-semibold tracking-tight text-ink">ASIF WEB DEVELOPER</p>
               <p className="font-mono text-[0.55rem] uppercase tracking-[0.22em] text-accent">Admin</p>
             </div>
+
           </div>
           <div className="flex items-center gap-3">
             {user && (
@@ -746,16 +890,6 @@ function Sidebar({
             {item.label}
           </Link>
         ))}
-        <span className="mt-2 border-t border-line pt-2" aria-hidden="true" />
-        {["Messages", "Experience", "Skills"].map((label) => (
-          <span
-            key={label}
-            className="cursor-not-allowed rounded-xl px-4 py-2.5 text-sm font-medium text-muted/60"
-            title="Coming later"
-          >
-            {label}
-          </span>
-        ))}
       </nav>
     </motion.aside>
   );
@@ -765,31 +899,28 @@ function Sidebar({
  * Login
  * ========================================================================== */
 
-function LoginScreen({ pushToast }: { pushToast: (kind: Toast["kind"], text: string) => void }) {
+function LoginScreen() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
+  async function signInWithGoogle() {
     setBusy(true);
     setError(null);
     try {
       const auth = getFirebaseAuth();
       if (!auth) throw new Error("Firebase is not configured.");
-      await signInWithEmailAndPassword(auth, email.trim(), password);
-      if (!isAdminEmail(email.trim())) {
+      const credential = await signInWithPopup(auth, new GoogleAuthProvider());
+      if (!isAdminEmail(credential.user.email)) {
         await signOut(auth);
         setError("This account is not an administrator.");
         setBusy(false);
         return;
       }
-      await fetchSettings().catch(() => undefined); // warm Firestore permissions
       router.replace("/admin");
     } catch (err) {
-      setError(isErr(err) ? authErrorText((err as Error & { code?: string }).code ?? err.message) : "Sign in failed.");
+      const code = isErr(err) ? (err as Error & { code?: string }).code ?? err.message : "";
+      setError(authErrorText(code));
       setBusy(false);
     }
   }
@@ -805,32 +936,9 @@ function LoginScreen({ pushToast }: { pushToast: (kind: Toast["kind"], text: str
       >
         <p className="font-mono text-[0.56rem] uppercase tracking-[0.22em] text-accent">Admin access</p>
         <h1 className="mt-3 font-display text-3xl font-semibold text-ink">Sign in</h1>
-        <p className="mt-2 text-sm text-muted">Firebase authentication for the portfolio CMS.</p>
+        <p className="mt-2 text-sm text-muted">Sign in with the authorized Google account.</p>
 
-        <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
-          <Field label="Email">
-            <input
-              id="admin-email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
-              className={inputClass}
-            />
-          </Field>
-          <Field label="Password">
-            <input
-              id="admin-password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
-              className={inputClass}
-            />
-          </Field>
-
+        <div className="mt-8 space-y-5">
           {error && (
             <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
               {error}
@@ -838,34 +946,18 @@ function LoginScreen({ pushToast }: { pushToast: (kind: Toast["kind"], text: str
           )}
 
           <button
-            type="submit"
+            type="button"
             disabled={busy}
+            onClick={signInWithGoogle}
             className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink px-6 text-sm font-medium text-white transition-colors hover:bg-accent disabled:opacity-60"
           >
             {busy && <Spinner />}
-            {busy ? "Signing in…" : "Sign in"}
+            {busy ? "Opening Google…" : "Continue with Google"}
           </button>
-
-          <button
-            type="button"
-            className="w-full text-center text-xs text-muted underline-offset-4 hover:text-accent hover:underline"
-            onClick={() => {
-              if (!email.trim()) {
-                pushToast("info", "Enter your email first, then tap reset.");
-                return;
-              }
-              sendPasswordResetEmail(getFirebaseAuth()!, email.trim())
-                .then(() => pushToast("success", "Password reset email sent."))
-                .catch(() => pushToast("error", "Could not send reset email."));
-            }}
-          >
-            Forgot password?
-          </button>
-        </form>
+        </div>
 
         <div className="mt-6 rounded-xl border border-line bg-canvas px-4 py-3 text-xs leading-relaxed text-muted">
-          Only allowlisted emails (<code>NEXT_PUBLIC_ADMIN_EMAILS</code>) can sign in. Rights are enforced again by
-          Firestore security rules, not just this screen.
+          Only <code>asif20sial@gmail.com</code> can access this dashboard.
         </div>
       </motion.div>
     </div>
@@ -876,18 +968,22 @@ function LoginScreen({ pushToast }: { pushToast: (kind: Toast["kind"], text: str
  * Overview
  * ========================================================================== */
 
-function Overview({ projects, go }: { projects: ProjectDoc[]; go: (mode: AdminMode) => void }) {
+function Overview({ projects, messages, go }: { projects: ProjectDoc[]; messages: MessageDoc[]; go: (mode: AdminMode) => void }) {
   const total = projects.length;
   const published = projects.filter((p) => p.published).length;
   const drafts = total - published;
   const featured = projects.filter((p) => p.featured).length;
+  const unread = messages.filter((message) => message.status !== "READ").length;
   const recent = [...projects].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
+  const recentMessages = [...messages].sort((a, b) => b.createdAt - a.createdAt).slice(0, 5);
 
   const stats = [
     { label: "Total projects", value: total },
     { label: "Published", value: published },
     { label: "Drafts", value: drafts },
     { label: "Featured", value: featured },
+    { label: "Total messages", value: messages.length },
+    { label: "Unread", value: unread },
   ];
 
   return (
@@ -941,6 +1037,28 @@ function Overview({ projects, go }: { projects: ProjectDoc[]; go: (mode: AdminMo
           </div>
         </section>
       </div>
+
+      <section className="rounded-3xl border border-line bg-paper p-6 shadow-soft">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-xl font-semibold text-ink">Recent visitor messages</h2>
+          <AdminButton variant="secondary" onClick={() => go("messages")}>Open inbox</AdminButton>
+        </div>
+        {recentMessages.length === 0 ? (
+          <p className="mt-4 text-sm text-muted">No messages yet.</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-line">
+            {recentMessages.map((message) => (
+              <li key={message.id} className="flex items-start justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-ink">{message.name} — {message.subject}</p>
+                  <p className="mt-1 line-clamp-1 text-xs text-muted">{message.message}</p>
+                </div>
+                {message.status !== "READ" ? <Badge tone="blue">Unread</Badge> : <Badge tone="green">Read</Badge>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
@@ -961,6 +1079,9 @@ function ProjectsList({
   const [deleting, setDeleting] = useState<ProjectDoc | null>(null);
   const [confirmText, setConfirmText] = useState("");
   const [busySlug, setBusySlug] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "PUBLISHED" | "DRAFT">("ALL");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
   const routerForNav = useRouter();
 
   async function toggle(project: ProjectDoc, patch: Partial<ProjectDoc>) {
@@ -1003,6 +1124,36 @@ function ProjectsList({
     }
   }
 
+  async function duplicate(project: ProjectDoc) {
+    setBusySlug(project.slug);
+    try {
+      const db = getDb();
+      if (!db) throw new Error("Firebase is not configured.");
+      const baseSlug = `${project.slug}-copy`;
+      let slug = baseSlug;
+      let copyNumber = 2;
+      while (projects.some((item) => item.slug === slug)) {
+        slug = `${baseSlug}-${copyNumber}`;
+        copyNumber += 1;
+      }
+      await setDoc(doc(db, COLLECTION, slug), {
+        ...project,
+        slug,
+        title: `${project.title} (Copy)`,
+        published: false,
+        featured: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      pushToast("success", "Project duplicated as a draft.");
+      await onChanged();
+    } catch (error) {
+      pushToast("error", isErr(error) ? error.message : "Could not duplicate project.");
+    } finally {
+      setBusySlug(null);
+    }
+  }
+
   async function confirmDelete() {
     if (!deleting || confirmText.trim().toLowerCase() !== deleting.title.toLowerCase()) return;
     setBusySlug(deleting.slug);
@@ -1034,7 +1185,20 @@ function ProjectsList({
     }
   }
 
-  const sorted = useMemo(() => [...projects].sort((a, b) => a.order - b.order), [projects]);
+  const sorted = useMemo(() => {
+    return [...projects]
+      .sort((a, b) => a.order - b.order)
+      .filter((project) =>
+        (!search || `${project.title} ${project.category} ${project.slug}`.toLowerCase().includes(search.toLowerCase())) &&
+        (statusFilter === "ALL" || (statusFilter === "PUBLISHED" ? project.published : !project.published)) &&
+        (categoryFilter === "ALL" || project.category === categoryFilter),
+      );
+  }, [projects, search, statusFilter, categoryFilter]);
+
+  const categories = useMemo(
+    () => [...new Set(projects.map((project) => project.category).filter(Boolean))].sort(),
+    [projects],
+  );
 
   return (
     <div className="space-y-6">
@@ -1044,6 +1208,25 @@ function ProjectsList({
           <h1 className="mt-2 font-display text-3xl font-semibold text-ink">Project management</h1>
         </div>
         <AdminButton onClick={() => routerForNav.push("/admin/projects/new")}>+ Add project</AdminButton>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-3">
+        <input
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search projects"
+          className={inputClass}
+          aria-label="Search projects"
+        />
+        <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as "ALL" | "PUBLISHED" | "DRAFT")} className={inputClass}>
+          <option value="ALL">All statuses</option>
+          <option value="PUBLISHED">Published</option>
+          <option value="DRAFT">Draft</option>
+        </select>
+        <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} className={inputClass}>
+          <option value="ALL">All categories</option>
+          {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+        </select>
       </div>
 
       {sorted.length === 0 ? (
@@ -1120,6 +1303,9 @@ function ProjectsList({
                   </AdminButton>
                   <AdminButton variant="secondary" onClick={() => routerForNav.push(`/admin/projects/${project.slug}/edit`)}>
                     Edit
+                  </AdminButton>
+                  <AdminButton variant="secondary" onClick={() => duplicate(project)}>
+                    {busySlug === project.slug ? <Spinner /> : "Duplicate"}
                   </AdminButton>
                   <AdminButton variant="ghost" onClick={() => window.open(`/projects/${project.slug}`, "_blank")}>
                     Preview
@@ -1211,12 +1397,15 @@ function ProjectEditor({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const slugTouched = useRef(editing);
 
-  /* GitHub import */
+  /* Project import */
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [importingSite, setImportingSite] = useState(false);
   const [repoUrl, setRepoUrl] = useState("");
   const [importing, setImporting] = useState(false);
 
   /* Image upload */
   const fileInput = useRef<HTMLInputElement | null>(null);
+  const screenshotFileInput = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
@@ -1283,6 +1472,57 @@ function ProjectEditor({
     }
   }
 
+  async function importProjectUrl() {
+    setImportingSite(true);
+    try {
+      const response = await fetch("/api/project-metadata", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: sourceUrl }),
+      });
+      const data = (await response.json()) as {
+        title?: string;
+        description?: string;
+        image?: string;
+        url?: string;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(data.error ?? "Project metadata could not be imported.");
+      const title = data.title?.trim() || "";
+      const description = data.description?.trim() || "";
+      const importedUrl = data.url || sourceUrl.trim();
+      const normalizedUrl = new URL(importedUrl).href;
+      const duplicate = projects.find((project) => {
+        const projectUrls = [project.liveUrl, ...(project.alternateUrls ?? [])];
+        return projectUrls.some((projectUrl) => {
+          try {
+            return new URL(projectUrl).href === normalizedUrl;
+          } catch {
+            return false;
+          }
+        });
+      });
+      if (duplicate) {
+        throw new Error(`This deployment already belongs to ${duplicate.title}. Add it as an alternate deployment instead.`);
+      }
+      setForm((previous) => ({
+        ...previous,
+        title: previous.title || title,
+        slug: slugTouched.current ? previous.slug : slugify(title),
+        shortDescription: previous.shortDescription || description.slice(0, 220),
+        description: previous.description || description,
+        overview: previous.overview || description,
+        liveUrl: importedUrl,
+        imageUrl: previous.imageUrl || data.image || "",
+      }));
+      pushToast("success", "Site metadata imported. Review every field before publishing.");
+    } catch (error) {
+      pushToast("error", isErr(error) ? error.message : "Project site could not be imported.");
+    } finally {
+      setImportingSite(false);
+    }
+  }
+
   async function onImagePicked(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -1308,6 +1548,41 @@ function ProjectEditor({
       pushToast("success", "Image uploaded. Saved with the project on Save.");
     } catch (error) {
       pushToast("error", isErr(error) ? error.message : "Image upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function onScreenshotsPicked(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (!files.length) return;
+    const validFiles = files.filter((file) => ALLOWED_IMAGE_TYPES.includes(file.type) && file.size <= MAX_IMAGE_BYTES);
+    if (!validFiles.length) {
+      pushToast("error", "Use JPEG, PNG, WebP or AVIF screenshots up to 5 MB each.");
+      return;
+    }
+    const storage = getFirebaseStorage();
+    if (!storage) {
+      pushToast("error", "Firebase Storage is not configured.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const slug = form.slug.trim() || slugify(form.title) || "untitled";
+      const urls: string[] = [];
+      for (const file of validFiles) {
+        const storageRef = ref(storage, projectImagePath(slug, `screen-${Date.now()}-${file.name}`));
+        await uploadBytes(storageRef, file, { contentType: file.type });
+        urls.push(await getDownloadURL(storageRef));
+      }
+      setForm((previous) => ({
+        ...previous,
+        screenshots: [...previous.screenshots.split("\n").map((item) => item.trim()).filter(Boolean), ...urls].join("\n"),
+      }));
+      pushToast("success", `${urls.length} screenshot${urls.length === 1 ? "" : "s"} uploaded.`);
+    } catch (error) {
+      pushToast("error", isErr(error) ? error.message : "Screenshot upload failed.");
     } finally {
       setUploading(false);
     }
@@ -1371,6 +1646,26 @@ function ProjectEditor({
           </AdminButton>
         </div>
       </div>
+
+      {!editing && (
+        <section className="rounded-3xl border border-line bg-paper p-5 shadow-soft" aria-labelledby="url-import-heading">
+          <h2 id="url-import-heading" className="font-display text-lg font-semibold text-ink">Import from a live project</h2>
+          <p className="mt-1 text-sm text-muted">Fetch the page title and description from a Vercel deployment, then review and edit all fields. Other hosting domains can be entered manually below.</p>
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+            <input
+              value={sourceUrl}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => setSourceUrl(e.target.value)}
+              placeholder="https://your-project.vercel.app"
+              className={inputClass}
+              aria-label="Live project URL to import"
+              inputMode="url"
+            />
+            <AdminButton variant="secondary" disabled={importingSite || !sourceUrl.trim()} onClick={importProjectUrl} className="shrink-0">
+              {importingSite && <Spinner />} {importingSite ? "Fetching…" : "Import URL"}
+            </AdminButton>
+          </div>
+        </section>
+      )}
 
       {!editing && (
         <section className="rounded-3xl border border-line bg-paper p-5 shadow-soft" aria-labelledby="gh-heading">
@@ -1465,6 +1760,9 @@ function ProjectEditor({
         <Field label="Live URL" error={errors.liveUrl}>
           <input value={form.liveUrl} onChange={(e) => set("liveUrl", e.target.value)} className={inputClass} placeholder="https://…" inputMode="url" />
         </Field>
+        <Field label="Alternate deployments" error={errors.alternateUrls} hint="Optional. One URL per line; treated as the same project.">
+          <textarea value={form.alternateUrls} onChange={(e) => set("alternateUrls", e.target.value)} rows={2} className={inputClass} placeholder="https://alternate-deploy.vercel.app" />
+        </Field>
         <Field label="GitHub URL" error={errors.githubUrl}>
           <input value={form.githubUrl} onChange={(e) => set("githubUrl", e.target.value)} className={inputClass} placeholder="https://github.com/…" inputMode="url" />
         </Field>
@@ -1494,6 +1792,32 @@ function ProjectEditor({
                   Remove
                 </AdminButton>
               )}
+            </div>
+          </Field>
+        </div>
+
+        <div className="sm:col-span-2">
+          <Field label="Multiple screenshots" hint="Upload screenshots or enter one image URL per line.">
+            <div className="flex flex-wrap items-start gap-3">
+              <textarea
+                value={form.screenshots}
+                onChange={(event) => set("screenshots", event.target.value)}
+                rows={3}
+                className={`${inputClass} min-h-24 flex-1`}
+                placeholder={"https://…/screen-1.png\nhttps://…/screen-2.png"}
+              />
+              <input
+                ref={screenshotFileInput}
+                type="file"
+                accept={ALLOWED_IMAGE_TYPES.join(",")}
+                multiple
+                className="hidden"
+                onChange={onScreenshotsPicked}
+                aria-label="Choose project screenshots"
+              />
+              <AdminButton variant="secondary" disabled={uploading} onClick={() => screenshotFileInput.current?.click()}>
+                {uploading && <Spinner />} Upload screenshots
+              </AdminButton>
             </div>
           </Field>
         </div>
@@ -1600,6 +1924,215 @@ function SettingsEditor({
         {busy && <Spinner />} {busy ? "Saving…" : "Save settings"}
       </AdminButton>
     </form>
+  );
+}
+
+function CategoriesManager({ projects }: { projects: ProjectDoc[] }) {
+  const categories = useMemo(() => {
+    const counts = new Map<string, number>();
+    projects.forEach((project) => {
+      const category = project.category.trim();
+      if (category) counts.set(category, (counts.get(category) ?? 0) + 1);
+    });
+    return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [projects]);
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <p className="font-mono text-[0.56rem] uppercase tracking-[0.22em] text-accent">Portfolio taxonomy</p>
+        <h1 className="mt-2 font-display text-3xl font-semibold text-ink">Categories</h1>
+      </header>
+      {categories.length === 0 ? (
+        <section className="rounded-3xl border border-line bg-paper p-8 text-sm text-muted">No project categories yet.</section>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {categories.map(([category, count]) => (
+            <section key={category} className="rounded-2xl border border-line bg-paper p-5 shadow-soft">
+              <p className="font-display text-lg font-semibold text-ink">{category}</p>
+              <p className="mt-2 text-sm text-muted">{count} project{count === 1 ? "" : "s"}</p>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SkillsEditor({
+  skills,
+  onChanged,
+  pushToast,
+}: {
+  skills: SkillDoc[];
+  onChanged: () => Promise<void>;
+  pushToast: (kind: Toast["kind"], text: string) => void;
+}) {
+  const [form, setForm] = useState({ name: "", category: "", icon: "", order: skills.length + 1, visible: true });
+  const [busy, setBusy] = useState(false);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (form.name.trim().length < 2 || form.category.trim().length < 2) {
+      pushToast("error", "Name and category are required.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const db = getDb();
+      if (!db) throw new Error("Firebase is not configured.");
+      const id = slugify(form.name);
+      await setDoc(doc(db, "skills", id), {
+        name: form.name.trim(),
+        category: form.category.trim(),
+        icon: form.icon.trim(),
+        order: Number.isFinite(form.order) ? form.order : 99,
+        visible: form.visible,
+        updatedAt: serverTimestamp(),
+      });
+      setForm({ name: "", category: "", icon: "", order: skills.length + 2, visible: true });
+      await onChanged();
+      pushToast("success", "Skill saved.");
+    } catch (error) {
+      pushToast("error", isErr(error) ? error.message : "Could not save skill.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(skill: SkillDoc) {
+    try {
+      const db = getDb();
+      if (!db) throw new Error("Firebase is not configured.");
+      await deleteDoc(doc(db, "skills", skill.id));
+      await onChanged();
+      pushToast("success", "Skill deleted.");
+    } catch (error) {
+      pushToast("error", isErr(error) ? error.message : "Could not delete skill.");
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <p className="font-mono text-[0.56rem] uppercase tracking-[0.22em] text-accent">Skills</p>
+        <h1 className="mt-2 font-display text-3xl font-semibold text-ink">Technology skills</h1>
+      </header>
+
+      <form onSubmit={save} className="grid gap-4 rounded-3xl border border-line bg-paper p-5 shadow-soft sm:grid-cols-2 sm:p-6">
+        <Field label="Skill name"><input value={form.name} onChange={(e) => setForm((v) => ({ ...v, name: e.target.value }))} className={inputClass} placeholder="Next.js" /></Field>
+        <Field label="Category"><input value={form.category} onChange={(e) => setForm((v) => ({ ...v, category: e.target.value }))} className={inputClass} placeholder="Frontend Development" /></Field>
+        <Field label="Icon name (optional)"><input value={form.icon} onChange={(e) => setForm((v) => ({ ...v, icon: e.target.value }))} className={inputClass} placeholder="code" /></Field>
+        <Field label="Display order"><input type="number" min={0} value={form.order} onChange={(e) => setForm((v) => ({ ...v, order: Number(e.target.value) }))} className={inputClass} /></Field>
+        <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={form.visible} onChange={(e) => setForm((v) => ({ ...v, visible: e.target.checked }))} /> Visible publicly</label>
+        <div className="sm:col-span-2"><AdminButton type="submit" disabled={busy}>{busy && <Spinner />} {busy ? "Saving…" : "Add or update skill"}</AdminButton></div>
+      </form>
+
+      <section className="overflow-hidden rounded-3xl border border-line bg-paper shadow-soft">
+        {skills.length === 0 ? (
+          <p className="p-6 text-sm text-muted">No skills in Firestore. Static skills remain visible on the public site.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {skills.map((skill) => (
+              <li key={skill.id} className="flex items-center justify-between gap-4 p-4 sm:px-6">
+                <div><p className="font-medium text-ink">{skill.name}</p><p className="mt-1 text-xs text-muted">{skill.category} · Order {skill.order} · {skill.visible ? "Visible" : "Hidden"}</p></div>
+                <AdminButton variant="danger" onClick={() => remove(skill)}>Delete</AdminButton>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function MessagesManager({
+  messages,
+  onChanged,
+  pushToast,
+}: {
+  messages: MessageDoc[];
+  onChanged: () => Promise<void>;
+  pushToast: (kind: Toast["kind"], text: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<"ALL" | "READ" | "UNREAD">("ALL");
+  const filtered = useMemo(() => messages.filter((message) => {
+    const matchesFilter = filter === "ALL" || (filter === "READ" ? message.status === "READ" : message.status !== "READ");
+    const haystack = `${message.name} ${message.email} ${message.subject} ${message.message}`.toLowerCase();
+    return matchesFilter && (!search || haystack.includes(search.toLowerCase()));
+  }), [messages, filter, search]);
+
+  async function setStatus(message: MessageDoc, status: "READ" | "UNREAD") {
+    try {
+      const db = getDb();
+      if (!db) throw new Error("Firebase is not configured.");
+      await updateDoc(doc(db, "messages", message.id), { status });
+      await onChanged();
+      pushToast("success", status === "READ" ? "Marked as read." : "Marked as unread.");
+    } catch (error) {
+      pushToast("error", isErr(error) ? error.message : "Could not update message.");
+    }
+  }
+
+  async function remove(message: MessageDoc) {
+    try {
+      const db = getDb();
+      if (!db) throw new Error("Firebase is not configured.");
+      await deleteDoc(doc(db, "messages", message.id));
+      await onChanged();
+      pushToast("success", "Message deleted.");
+    } catch (error) {
+      pushToast("error", isErr(error) ? error.message : "Could not delete message.");
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <p className="font-mono text-[0.56rem] uppercase tracking-[0.22em] text-accent">Inbox</p>
+        <h1 className="mt-2 font-display text-3xl font-semibold text-ink">Contact messages</h1>
+      </header>
+      <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
+        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search messages" className={inputClass} aria-label="Search messages" />
+        <select value={filter} onChange={(event) => setFilter(event.target.value as "ALL" | "READ" | "UNREAD")} className={inputClass}>
+          <option value="ALL">All messages</option>
+          <option value="UNREAD">Unread</option>
+          <option value="READ">Read</option>
+        </select>
+      </div>
+      {messages.length === 0 ? (
+        <section className="rounded-3xl border border-line bg-paper p-8 text-sm text-muted shadow-soft">No contact messages yet.</section>
+      ) : (
+        <div className="space-y-4">
+          {filtered.length === 0 && <section className="rounded-3xl border border-line bg-paper p-6 text-sm text-muted">No messages match this view.</section>}
+          {filtered.map((message) => (
+            <article key={message.id} className="rounded-3xl border border-line bg-paper p-5 shadow-soft sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2"><h2 className="font-display text-lg font-semibold text-ink">{message.name}</h2>{message.status === "UNREAD" && <Badge tone="blue">Unread</Badge>}</div>
+                  <p className="mt-1 text-xs text-muted">{message.email}{message.createdAt ? ` · ${formatDate(message.createdAt)}` : ""}</p>
+                  {message.subject && <p className="mt-3 text-sm font-medium text-ink">{message.subject}</p>}
+                </div>
+                <div className="flex gap-2">
+                  <a
+                    href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(message.email)}&su=${encodeURIComponent(`Re: ${message.subject || "Portfolio enquiry"}`)}&body=${encodeURIComponent(`Hi ${message.name},\n\n`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-9 items-center justify-center rounded-full border border-line px-4 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+                  >
+                    Reply via Gmail
+                  </a>
+                  <AdminButton variant="secondary" onClick={() => setStatus(message, message.status === "READ" ? "UNREAD" : "READ")}>{message.status === "READ" ? "Mark unread" : "Mark read"}</AdminButton>
+                  <AdminButton variant="danger" onClick={() => remove(message)}>Delete</AdminButton>
+                </div>
+              </div>
+              <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-ink-muted">{message.message}</p>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -2,9 +2,9 @@
 
 Personal portfolio for **Muhammad Asif** (brand: **Asif Web Developer**).
 
-This repository is **Phase 1** of a two-phase project: a production-quality
-frontend with a clean architecture that Phase 2 extends into a full-stack
-application. No Phase 2 features are implemented yet.
+The site presents seven live projects in an editorial, responsive gallery. Each
+project has a captured screenshot of its deployed website, a detail page and a
+direct live link. Project content can be managed in the Firebase admin CMS.
 
 ---
 
@@ -17,10 +17,12 @@ application. No Phase 2 features are implemented yet.
 | Language       | TypeScript (strict)                   |
 | Styling        | Tailwind CSS v4 (CSS-first `@theme`)  |
 | Animation      | Framer Motion                         |
+| Backend        | Firebase Authentication, Firestore, Storage |
+| Validation     | Zod                                   |
 | Fonts          | `next/font` — Inter + Sora            |
 
-No CSS framework, no component library, no state manager, no utility belt.
-Dependencies are limited to the five above plus the Next.js defaults.
+The project uses reusable local components and keeps runtime dependencies
+focused on the app's UI, validation and Firebase needs.
 
 ---
 
@@ -46,14 +48,13 @@ npm run dev        # http://localhost:3000
 ```
 /                        Home
 /about                   About
-/projects                Project showcase (four scroll scenes)
-/projects/drive-hub      \  Project detail — one reusable layout,
-/projects/formulaforge    |  four data records
-/projects/time-twist      |
-/projects/knowledge-quiz / 
+/projects                Seven-project responsive showcase
+/projects/[slug]         Data-driven project detail
 /experience              Development journey
 /skills                  Interactive skill breakdown
 /contact                 Contact form + direct contact
+/admin/login             Firebase admin sign-in
+/admin                   Admin overview and project/content management
 ```
 
 Also generated: `/robots.txt`, `/sitemap.xml`, `/icon.svg`, `/opengraph-image`.
@@ -69,25 +70,27 @@ src/
   components/
     layout/              Navbar, MobileMenu, Footer, ScrollProgress, CustomCursor
     sections/            Hero, About, Projects, Skills, Journey, Contact, CTA
-    projects/            Showcase, scene, ledger, detail layout, generated visuals
+    projects/            Showcase cards, captured previews, detail layout
     skills/              Interactive skill explorer
     contact/             Contact form
     ui/                  Button, Section, Container, Reveal, TextReveal, Tag, icons
-  data/                  Static content — the single source of truth
-  lib/                   Types, motion variants, route helpers, utils
-public/                  Static assets
+  data/                  Curated project content and static fallback
+  lib/                   Types, Firebase, Firestore and route helpers
+public/projects/         Captured screenshots from the seven live websites
 ```
 
 ---
 
 ## Data architecture
 
-All content lives in `src/data` and nowhere else. Components never hard-code
-copy, technology lists or URLs.
+The seven curated projects and static fallback live in `src/data/projects.ts`.
+When Firebase is configured, public project pages read published project
+documents from Firestore; the admin dashboard manages project content,
+publication status, ordering and uploaded preview images.
 
 ```
 src/data/site.ts       Brand, SEO, navigation, contact, social links
-src/data/projects.ts   The four case studies
+src/data/projects.ts   Seven live project records and screenshot paths
 src/data/skills.ts     Skill categories and depth tiers
 src/data/journey.ts    Development journey stages
 src/data/about.ts      About narrative, focus areas, process
@@ -97,43 +100,37 @@ src/data/about.ts      About narrative, focus areas, process
 `JourneyStage`, …). `projects.ts` already exposes async accessors
 (`getProjects`, `getProjectBySlug`) that mirror a future data-layer call.
 
-**Phase 2** can replace the static files with a server layer —
-`PostgreSQL → Prisma → server/API → components` — without any component
-changing, because components only ever import from `src/data`.
+Run `npm install --save-dev firebase-admin`, then
+`npx tsx scripts/migrate-projects.mjs` after placing a private service account
+file at `service-account.json` to seed the seven records. The migration leaves
+unrelated documents alone and unpublishes the former Time Twist entry rather
+than deleting it. Keep service account credentials out of source control.
 
 ---
 
 ## Before launch: replace the placeholders
 
-The brief required a direct contact option, a Live/GitHub button on each project
-page and social links, but no real URLs existed yet. Everything fake-able was
-centralised so it can be corrected in one pass:
+The seven deployed project URLs are configured in `src/data/projects.ts`.
+GitHub buttons are omitted until verified repository links are available.
 
 | Placeholder                | Where                        |
 | -------------------------- | ---------------------------- |
 | Contact email              | `src/data/site.ts` → `contact.email` |
 | Production domain          | `src/data/site.ts` → `url`   |
-| Project live links         | `src/data/site.ts` → `placeholderLinks.live` |
-| Project GitHub links       | `src/data/site.ts` → `placeholderGithub` |
 | Social links               | `src/data/site.ts` → `socialLinks` (empty by default — add real profiles and the footer/contact page pick them up) |
-| Project screenshots        | `src/data/projects.ts` → `coverImage` (currently `null`; a generated abstract visual is used instead) |
+| Project screenshots        | `public/projects/` (captured from each live deployment); replace or upload through the admin CMS |
 
-Every item is marked with a `TODO` comment at its definition.
-
-Nothing was invented: there are no fake reviews, no fake employers, no fake
-credentials and no dead social links. The `/experience` route documents
-progression rather than employment for exactly this reason.
+Drive Hub's two Vercel URLs are represented as one project, with the alternate
+deployment linked from the same card and detail page. Technology tags are only
+shown where the project information verified a technology or service.
 
 ---
 
 ## Contact form
 
-`contactFormMode` in `src/data/site.ts` is set to `"demo"`.
-
-In demo mode the form fully validates and simulates a send, and the success
-state honestly points visitors at the direct email address. `ContactForm.tsx`
-contains the exact `fetch("/api/contact", …)` call to drop in; flip the mode to
-`"live"` once that route exists.
+The contact form submits to `/api/contact`, which validates and rate-limits
+requests before attempting to store messages in Firestore. Configure Firebase
+before relying on live message delivery.
 
 ---
 
@@ -155,10 +152,7 @@ contains the exact `fetch("/api/contact", …)` call to drop in; flip the mode t
 
 ---
 
-## Phase 2 (not started)
-
-Planned, but deliberately unimplemented: authentication, admin dashboard,
-PostgreSQL + Prisma, dynamic projects/skills/experience, contact message
-storage, and analytics.
-
-There is no fake admin dashboard and no fake database code in this repository.
+The URL metadata importer in `/admin/projects/new` reads page titles and
+descriptions from HTTPS `*.vercel.app` deployments. Imported values are
+editable and remain drafts until explicitly published. Other hosting providers
+can be added manually; screenshot uploads use Firebase Storage.

@@ -1,4 +1,4 @@
-import { ProjectLedger } from "@/components/projects/ProjectLedger";
+import { ProjectsShowcase } from "@/components/projects/ProjectsShowcase";
 import { ButtonLink } from "@/components/ui/Button";
 import { Reveal } from "@/components/ui/Reveal";
 import { Section } from "@/components/ui/Section";
@@ -16,7 +16,7 @@ export async function FeaturedProjects() {
           eyebrow="Selected work"
           index="01"
           title="Selected projects, built end to end."
-          description="Each one started as a problem worth solving rather than a technique worth demonstrating."
+          description="Seven live products, each with its own interface, audience and way to explore."
           className="lg:max-w-2xl"
         />
         <Reveal delay={0.15} y={14}>
@@ -26,7 +26,7 @@ export async function FeaturedProjects() {
         </Reveal>
       </div>
 
-      <ProjectLedger projects={projects} />
+      <ProjectsShowcase projects={projects} />
     </Section>
   );
 }
